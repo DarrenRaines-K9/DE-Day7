@@ -1,8 +1,9 @@
 import boto3
-import pandas as pd
-import io
 from sqlalchemy import create_engine
+import process_files as pf
+import my_logger as ml
 
+# set up environment variables for minio and database
 MINIO_URL = "http://localhost:9000"
 MINIO_ACCESS_KEY = "minioadmin"
 MINIO_SECRET_KEY = "minioadmin"
@@ -34,44 +35,21 @@ def get_s3_client():
     return s3
 
 
-# process customers.csv file to postgres database
-def process_customers(s3, engine):
-    file_name = "customers.csv"
-    response = s3.get_object(Bucket=BUCKET_NAME, Key=file_name)
-    file_content = response["Body"].read()
-    customers = pd.read_csv(io.BytesIO(file_content))
-    table_name = file_name.split(".")[0]
-    customers.to_sql(table_name, engine, if_exists="replace", index=False)
-
-
-# process products.json file to postgres database
-def process_products(s3, engine):
-    file_name = "products.json"
-    response = s3.get_object(Bucket=BUCKET_NAME, Key=file_name)
-    file_content = response["Body"].read()
-    products = pd.read_json(io.BytesIO(file_content))
-    table_name = file_name.split(".")[0]
-    products.to_sql(table_name, engine, if_exists="replace", index=False)
-
-
-# process sales.parquet file to postgres database
-def process_sales(s3, engine):
-    file_name = "sales.parquet"
-    response = s3.get_object(Bucket=BUCKET_NAME, Key=file_name)
-    file_content = response["Body"].read()
-    sales = pd.read_parquet(io.BytesIO(file_content))
-    table_name = file_name.split(".")[0]
-    sales.to_sql(table_name, engine, if_exists="replace", index=False)
-
-
+# invoke processing functions and main entry point
 def main():
+    logger.info("setup configurations and connections")
     s3 = get_s3_client()
     engine = get_db_engine()
-
-    process_customers(s3, engine)
-    process_products(s3, engine)
-    process_sales(s3, engine)
+    logger.info(
+        "starting to process files from minio to postgres starting with customers.csv file"
+    )
+    pf.process_customers(s3, engine)
+    logger.info("processing products.json file")
+    pf.process_products(s3, engine)
+    logger.info("processing sales.parquet file")
+    pf.process_sales(s3, engine)
 
 
 if __name__ == "__main__":
+    logger = ml.get_my_logger()
     main()
